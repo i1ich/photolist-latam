@@ -33,7 +33,7 @@ public class VisionService {
     private static final Logger log = LoggerFactory.getLogger(VisionService.class);
     private static final String OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions";
     private static final double MIN_CONFIDENCE = 0.5;
-    private static final String DEFAULT_MODEL      = "gpt-4.1-nano";
+    private static final String DEFAULT_MODEL      = "gpt-6-luna";
     private static final int    DEFAULT_MAX_TOKENS = 300;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

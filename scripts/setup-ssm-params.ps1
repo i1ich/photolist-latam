@@ -20,7 +20,7 @@ param(
     [string]$Region = "sa-east-1",
 
     # OpenAI model — can be changed here without redeploying Lambda
-    [string]$VisionModel = "gpt-4.1-nano",
+    [string]$VisionModel = "gpt-6-luna",
 
     # Maximum number of tokens in the model response
     [int]$VisionMaxTokens = 300
