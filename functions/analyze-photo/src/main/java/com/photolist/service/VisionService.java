@@ -34,7 +34,7 @@ public class VisionService {
     private static final String OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions";
     private static final double MIN_CONFIDENCE = 0.5;
     private static final String DEFAULT_MODEL      = "gpt-6-luna";
-    private static final int    DEFAULT_MAX_TOKENS = 300;
+    private static final int    DEFAULT_MAX_TOKENS = 2000;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     // Cached at cold-start; volatile ensures visibility across threads inside the same container.

@@ -23,7 +23,7 @@ param(
     [string]$VisionModel = "gpt-6-luna",
 
     # Maximum number of tokens in the model response
-    [int]$VisionMaxTokens = 300
+    [int]$VisionMaxTokens = 2000
 )
 
 $ErrorActionPreference = "Stop"
