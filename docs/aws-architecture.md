@@ -23,7 +23,7 @@ Region: `sa-east-1` (São Paulo) — minimum latency for LATAM.
                      │
                      ├──►[S3 GetObject] ──► image bytes
                      │
-                     ├──►[OpenAI GPT-4o mini Vision API]
+                     ├──►[OpenAI gpt-6-luna Vision API]
                      │       └── returns: item name, category
                      │
                      ├──►[MercadoLibre Search API]
@@ -63,5 +63,5 @@ SecureString) and is created out-of-band so CloudFormation never stores the secr
 | API Gateway | ~$3.50 |
 | S3 storage | ~$0.01 |
 | DynamoDB | ~$0 (free tier) |
-| OpenAI GPT-4o mini | ~$5–15 (depends on usage) |
+| OpenAI gpt-6-luna | ~$5–15 (depends on usage) |
 | **Total** | **~$10–20/month** |
