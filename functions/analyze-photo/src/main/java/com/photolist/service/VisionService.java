@@ -114,7 +114,7 @@ public class VisionService {
         }
     }
 
-    /** Reads max_tokens from SSM; falls back to DEFAULT_MAX_TOKENS if param is absent or blank. */
+    /** Reads max_completion_tokens from SSM; falls back to DEFAULT_MAX_TOKENS if param is absent or blank. */
     private static int getMaxTokens() {
         if (cachedMaxTokens >= 0) return cachedMaxTokens;
         synchronized (VisionService.class) {
@@ -257,7 +257,7 @@ public class VisionService {
 
         ObjectNode body = MAPPER.createObjectNode();
         body.put("model", getModel());
-        body.put("max_tokens", getMaxTokens());
+        body.put("max_completion_tokens", getMaxTokens());
         body.set("response_format", responseFormat);
         body.set("messages", messages);
 
