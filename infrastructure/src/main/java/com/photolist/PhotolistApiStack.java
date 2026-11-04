@@ -4,9 +4,18 @@ import software.amazon.awscdk.Duration;
 import software.amazon.awscdk.Stack;
 import software.amazon.awscdk.StackProps;
 import software.amazon.awscdk.services.apigateway.*;
+import software.amazon.awscdk.services.cloudwatch.Alarm;
+import software.amazon.awscdk.services.cloudwatch.ComparisonOperator;
+import software.amazon.awscdk.services.cloudwatch.MetricOptions;
+import software.amazon.awscdk.services.cloudwatch.TreatMissingData;
+import software.amazon.awscdk.services.cloudwatch.actions.SnsAction;
 import software.amazon.awscdk.services.iam.PolicyStatement;
 import software.amazon.awscdk.services.lambda.*;
 import software.amazon.awscdk.services.lambda.Runtime;
+import software.amazon.awscdk.services.logs.FilterPattern;
+import software.amazon.awscdk.services.logs.LogGroup;
+import software.amazon.awscdk.services.logs.MetricFilter;
+import software.amazon.awscdk.services.sns.Topic;
 import software.constructs.Construct;
 
 import java.util.List;
@@ -115,5 +124,37 @@ public class PhotolistApiStack extends Stack {
 
         Resource analyzeResource = api.getRoot().addResource("analyze");
         analyzeResource.addMethod("POST", new LambdaIntegration(analyzePhotoFn));
+
+        // Alert when /analyze returns 5xx. The handler logs "status=5xx" for every upstream
+        // failure (OpenAI rejecting the model, empty completion, MercadoLibre down), and the
+        // Lambda itself still succeeds, so a Lambda Errors alarm would stay silent.
+        // Subscribe an email to the topic after deploy (see docs/DEPLOYMENT.md).
+        Topic alertsTopic = Topic.Builder.create(this, "AlertsTopic")
+                .topicName("photolist-alerts")
+                .build();
+
+        MetricFilter analyze5xxFilter = MetricFilter.Builder.create(this, "Analyze5xxFilter")
+                .logGroup(LogGroup.fromLogGroupName(this, "AnalyzeLogGroup",
+                        "/aws/lambda/photolist-analyze-photo"))
+                .metricNamespace("Photolist")
+                .metricName("AnalyzeServerErrors")
+                .filterPattern(FilterPattern.literal("\"status=5\""))
+                .metricValue("1")
+                .build();
+
+        Alarm analyze5xxAlarm = Alarm.Builder.create(this, "Analyze5xxAlarm")
+                .alarmName("photolist-analyze-5xx")
+                .alarmDescription("/analyze returned 5xx: check the OpenAI model name, "
+                        + "max_completion_tokens and key in SSM (see docs/DEPLOYMENT.md)")
+                .metric(analyze5xxFilter.metric(MetricOptions.builder()
+                        .period(Duration.minutes(5))
+                        .statistic("Sum")
+                        .build()))
+                .threshold(1)
+                .evaluationPeriods(1)
+                .comparisonOperator(ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD)
+                .treatMissingData(TreatMissingData.NOT_BREACHING)
+                .build();
+        analyze5xxAlarm.addAlarmAction(new SnsAction(alertsTopic));
     }
 }
