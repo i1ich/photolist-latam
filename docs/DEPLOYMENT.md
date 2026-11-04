@@ -220,6 +220,21 @@ CI (`.github/workflows/deploy-dev.yml`) automates the backend path on push to `m
 
 ---
 
+## 9a. Alerts for `/analyze` 5xx (one-time per AWS account)
+
+The stack creates an alarm `photolist-analyze-5xx` that fires when the analyze Lambda logs any
+`status=5xx` line (for example a retired OpenAI model or an empty completion). It publishes to the
+SNS topic `photolist-alerts`, which has no subscribers after deploy. Subscribe your email once:
+
+```bash
+aws sns subscribe --region sa-east-1 --topic-arn "$(aws sns list-topics --region sa-east-1 --query "Topics[?ends_with(TopicArn, ':photolist-alerts')].TopicArn | [0]" --output text)" --protocol email --notification-endpoint <your-email>
+```
+
+Confirm the subscription from the link AWS emails you. Until then, the alarm still changes state in
+the console but nothing is delivered.
+
+---
+
 ## 10. Teardown (stop all costs)
 
 ```bash
