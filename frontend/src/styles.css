@@ -84,7 +84,8 @@ main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
 
 /* Photo: stays in place while the panel below it changes */
 .preview { position: relative; display: grid; place-items: center; height: min(300px, 40vh); overflow: hidden; background: #e9ebf0; color: var(--muted); }
-.preview img { width: 100%; height: 100%; object-fit: contain; }
+/* Absolute: as a grid item, a tall photo would stretch the row and be cropped. */
+.preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .preview.is-empty { height: 96px; }
 .preview.is-busy::after {
   content: ''; position: absolute; inset: 0 0 auto; height: 30%;
