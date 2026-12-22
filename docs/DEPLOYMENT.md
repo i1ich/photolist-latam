@@ -139,7 +139,7 @@ This creates three stacks:
 - **PhotolistApiStack** — both Lambdas + API Gateway (CORS enabled)
 - **PhotolistFrontendStack** — private S3 site bucket + CloudFront distribution
 
-When it finishes, CDK prints **outputs**. Copy these three values:
+When it finishes, CDK prints **outputs**. Copy these values:
 
 | Output | Used for |
 |--------|----------|
@@ -192,8 +192,8 @@ curl -s -X POST "$API/upload-url" -H "Content-Type: application/json" \
   -d '{"contentType":"image/jpeg"}'
 ```
 
-Then use the app end-to-end: open the site, take/upload a photo, confirm you get an item name
-and MercadoLibre prices. (See `docs/api-contract.md` for full request/response shapes.)
+Then use the app end-to-end: open the site, choose a country, take or upload a photo, and confirm
+that you get an item name and that the button opens that country's MercadoLibre results. (See `docs/api-contract.md` for full request/response shapes.)
 
 ---
 
@@ -254,8 +254,9 @@ The frontend S3 bucket must be empty before it can be deleted — if `destroy` c
 |---------|-------------|
 | `UnsupportedClassVersionError ... class file version 65.0` during `cdk deploy` | `java` on PATH is not 21. Re-do step 0. |
 | `403` from S3 on photo upload | The PUT `Content-Type` didn't match the `contentType` sent to `/upload-url`. |
-| `502` from `/analyze` | OpenAI key missing/invalid (check step 2), model retired (`model_not_found` — update `/photolist/vision-model`), `max_completion_tokens` too low for the reasoning model (`missing message content` — raise `/photolist/vision-max-tokens`), or MercadoLibre unreachable/rate-limited. Find the exact OpenAI error in the Lambda's CloudWatch logs. |
+| `502` from `/analyze` | OpenAI key missing/invalid (check step 2), model retired (`model_not_found` — update `/photolist/vision-model`), `max_completion_tokens` too low for the reasoning model (`missing message content` — raise `/photolist/vision-max-tokens`), or the model answered with text that is not JSON. Find the exact OpenAI error in the Lambda's CloudWatch logs. |
 | `422` from `/analyze` | Vision confidence < 0.5 — the item couldn't be identified. Try a clearer photo. |
+| App says "No pudimos conectarnos" but the connection works | API Gateway timed out after 29 s, or a CORS problem (next row). Check the Lambda's duration in CloudWatch. |
 | CORS error in browser | Confirm `VITE_API_BASE_URL` has no trailing slash and points at the `/prod` stage. |
 | Frontend shows a blank/old page after deploy | Run the CloudFront invalidation (step 6.3). |
 

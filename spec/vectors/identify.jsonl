@@ -1,0 +1,13 @@
+{"op":"identify","in":{"content":"{\"name\":\"iPhone 13\",\"brand\":\"Apple\",\"category\":\"Celulares\",\"confidence\":0.94,\"searchQuery\":\"apple iphone 13\"}"},"out":{"ok":{"name":"iPhone 13","brand":"Apple","category":"Celulares","confidence":0.94,"searchQuery":"apple iphone 13"}},"tags":["happy-path"]}
+{"op":"identify","in":{"content":"```json\n{\"name\":\"Mate\",\"confidence\":0.8,\"searchQuery\":\"mate\"}\n```"},"out":{"ok":{"name":"Mate","brand":null,"category":null,"confidence":0.8,"searchQuery":"mate"}},"tags":["code-fence","optional-fields"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confidence\":0.5}"},"out":{"ok":{"name":"Mate","brand":null,"category":null,"confidence":0.5,"searchQuery":"Mate"}},"tags":["threshold-boundary","query-fallback"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confidence\":0.4999}"},"out":{"err":"Unidentified"},"tags":["threshold-boundary"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\"}"},"out":{"err":"Unidentified"},"tags":["missing-confidence"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confidence\":\"NaN\"}"},"out":{"err":"Unidentified"},"tags":["confidence-range"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confidence\":95}"},"out":{"ok":{"name":"Mate","brand":null,"category":null,"confidence":1.0,"searchQuery":"Mate"}},"tags":["confidence-range"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confidence\":0.9,\"searchQuery\":\"--\"}"},"out":{"ok":{"name":"Mate","brand":null,"category":null,"confidence":0.9,"searchQuery":"Mate"}},"tags":["query-fallback"]}
+{"op":"identify","in":{"content":"{\"name\":null,\"confidence\":0.9,\"searchQuery\":\"mate imperial\"}"},"out":{"ok":{"name":"mate imperial","brand":null,"category":null,"confidence":0.9,"searchQuery":"mate imperial"}},"tags":["name-fallback"]}
+{"op":"identify","in":{"content":"{\"name\":null,\"confidence\":0.9,\"searchQuery\":null}"},"out":{"err":"Unidentified"},"tags":["nothing-named"]}
+{"op":"identify","in":{"content":"{\"name\":\"?\",\"confidence\":0.9,\"searchQuery\":\"!\"}"},"out":{"err":"Unidentified"},"tags":["nothing-named"]}
+{"op":"identify","in":{"content":"Lo siento, no puedo"},"out":{"err":"InvalidModelOutput"},"tags":["error-outcome"]}
+{"op":"identify","in":{"content":"{\"name\":\"Mate\",\"confid"},"out":{"err":"InvalidModelOutput"},"tags":["error-outcome","truncated"]}

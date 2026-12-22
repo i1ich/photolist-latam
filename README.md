@@ -17,9 +17,9 @@ The used-goods market in Latin America runs on MercadoLibre, but pricing an item
 
 1. **Snap or upload a photo** (PWA, works from a phone camera)
 2. A **Vision LLM** identifies the item — name, brand, category, confidence score
-3. You get a **direct link to live MercadoLibre listings** for that exact item, in your country's marketplace and currency
+3. You get a **direct link to live MercadoLibre listings** for that item in the country you choose
 
-Spanish-language UI, LATAM-first (MLU 🇺🇾 / MLA 🇦🇷 / MLB 🇧🇷 / MLM 🇲🇽).
+Spanish-language UI. Eight marketplaces: Argentina, Brazil, Chile, Colombia, Mexico, Peru, Uruguay (default) and Venezuela.
 
 ## Architecture
 
@@ -32,7 +32,9 @@ Fully serverless — no always-on servers, ~$0/month on the AWS free tier at MVP
 - **Presigned S3 uploads** — images go browser → S3 directly; the API never proxies binary payloads
 - **Secrets in SSM Parameter Store** (SecureString) — no keys in code, env vars, or CloudFormation
 - **Model config in SSM** — switch the vision model or token budget without redeploying
-- **DynamoDB result caching** — repeated analyses don't re-spend LLM tokens
+- **DynamoDB result caching** — repeated analyses don't re-spend LLM tokens; the market link is rebuilt per country on every hit
+- **Photos re-encoded in the browser** — at most 1600 px JPEG, so uploads are small and EXIF data such as GPS never leaves the device
+- **Shared test vectors** — site and link rules live in [`spec/`](spec/README.md) and run against both the Java and the TypeScript code
 - **Readable failure modes** — external-service errors surface as `502` with the upstream message, low-confidence identification as `422`; `500` is reserved for actual bugs
 - **AWS CDK in Java** — one language for application code and infrastructure, 3 stacks (Storage / Api / Frontend)
 
@@ -52,16 +54,18 @@ So the MVP ships with a generated deep-link to the public search results page in
 | Frontend | React + TypeScript + Vite, PWA, served via CloudFront |
 | IaC | AWS CDK (Java) — `PhotolistStorageStack`, `PhotolistApiStack`, `PhotolistFrontendStack` |
 | CI/CD | GitHub Actions (backend deploy on push to `main`) |
-| Tests | JUnit 5 + Cucumber (Gherkin) for pricing logic |
+| Tests | JUnit 5 + Cucumber (backend), Vitest + Testing Library (frontend), shared vectors in `spec/` |
 
 ## API
 
 ```
 POST /upload-url   → { uploadUrl, imageKey }        # presigned S3 PUT
-POST /analyze      → { item: { name, brand, category, confidence },
+POST /analyze      → { item: { name, brand, category, confidence },   # body: { imageKey, site? }
                        market: { site, searchUrl },
                        analyzedAt }
 ```
+
+Fields, errors and examples: **[docs/api-contract.md](docs/api-contract.md)**
 
 ## Quick start
 
@@ -76,6 +80,22 @@ POST /analyze      → { item: { name, brand, category, confidence },
 # Deploy (one-time bootstrap first — see docs)
 cd infrastructure
 npx --yes aws-cdk@2 deploy --all --require-approval never
+```
+
+Run the frontend alone, with mocked answers and no AWS account:
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173
+```
+
+Run the checks CI runs:
+
+```bash
+./mvnw -f functions/analyze-photo/pom.xml verify
+./mvnw -f functions/generate-upload-url/pom.xml verify
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 Full walkthrough from a clean machine to a live URL (account setup, secrets, frontend publish, teardown): **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**

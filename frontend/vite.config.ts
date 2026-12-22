@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -10,7 +10,8 @@ export default defineConfig({
       manifest: {
         name: 'PhotoList LATAM',
         short_name: 'PhotoList',
-        description: 'Photo → MercadoLibre resale price',
+        description: 'Foto → precios de reventa en MercadoLibre',
+        lang: 'es',
         theme_color: '#FFE600',
         background_color: '#ffffff',
         display: 'standalone',
@@ -31,5 +32,9 @@ export default defineConfig({
   ],
   server: {
     port: 5173
+  },
+  test: {
+    environment: 'jsdom',
+    env: { VITE_MOCK: 'false', VITE_API_BASE_URL: 'https://api.test' }
   }
 })

@@ -28,8 +28,19 @@ public class GenerateUploadUrlHandler implements
     private static final int URL_TTL_SECONDS = 300;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private final String bucketName = System.getenv("BUCKET_NAME");
-    private final S3Presigner presigner = S3Presigner.create();
+    private final String bucketName;
+    private final S3Presigner presigner;
+
+    /** Used by the Lambda runtime. */
+    public GenerateUploadUrlHandler() {
+        this(System.getenv("BUCKET_NAME"), S3Presigner.create());
+    }
+
+    /** Used by tests, which presign with fake credentials. */
+    GenerateUploadUrlHandler(String bucketName, S3Presigner presigner) {
+        this.bucketName = bucketName;
+        this.presigner = presigner;
+    }
 
     @Override
     public APIGatewayProxyResponseEvent handleRequest(APIGatewayProxyRequestEvent event, Context context) {
