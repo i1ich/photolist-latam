@@ -1,99 +1,118 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import AnalysisProgress from './components/AnalysisProgress'
+import ErrorPanel from './components/ErrorPanel'
 import PhotoUploader from './components/PhotoUploader'
 import ResultCard from './components/ResultCard'
+import { CameraIcon } from './components/icons'
+import { ERROR_TEXT, PhotoListError } from './api/errors'
+import type { ErrorKind } from './api/errors'
 import { analyzePhoto } from './api/photolist'
-import type { AnalyzeResult } from './api/photolist'
+import type { AnalyzeResult, Stage } from './api/photolist'
+import { initialSite, saveSite } from './sites'
+import type { SiteCode } from './sites'
+
+/** One value for the whole screen, so states such as "loading with an old error" cannot exist. */
+type Screen =
+  | { name: 'idle' }
+  | { name: 'analyzing'; file: File; stage: Stage }
+  | { name: 'error'; file: File; kind: ErrorKind }
+  | { name: 'result'; file: File; result: AnalyzeResult }
+
+function announcement(screen: Screen): string {
+  switch (screen.name) {
+    case 'idle': return ''
+    case 'analyzing': return screen.stage === 'uploading' ? 'Subiendo la foto' : 'Reconociendo el artículo'
+    case 'error': return `${ERROR_TEXT[screen.kind].title}. ${ERROR_TEXT[screen.kind].hint}`
+    case 'result': return `Artículo reconocido: ${screen.result.item.name}`
+  }
+}
+
+function PhotoPreview({ file, busy }: { file: File; busy: boolean }) {
+  const [url, setUrl] = useState<string>()
+  const [broken, setBroken] = useState(false)
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file)
+    setUrl(objectUrl)
+    setBroken(false)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [file])
+
+  return (
+    <div className={`preview${busy ? ' is-busy' : ''}${broken ? ' is-empty' : ''}`}>
+      {url && !broken
+        ? <img src={url} alt="Tu foto" onError={() => setBroken(true)} />
+        : <CameraIcon size={40} />}
+    </div>
+  )
+}
 
 function App() {
-  const [result, setResult] = useState<AnalyzeResult | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [screen, setScreen] = useState<Screen>({ name: 'idle' })
+  const [site, setSite] = useState<SiteCode>(() => initialSite())
+  const running = useRef<AbortController | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
-  const handlePhotoSelected = async (file: File) => {
-    setLoading(true)
-    setError(null)
-    setResult(null)
+  useEffect(() => () => running.current?.abort(), [])
+
+  // The control that had focus is gone by now; without this, keyboard users restart from the top.
+  useEffect(() => {
+    if (screen.name === 'result' || screen.name === 'error') headingRef.current?.focus()
+  }, [screen.name])
+
+  const analyze = async (file: File) => {
+    running.current?.abort()
+    const controller = new AbortController()
+    running.current = controller
+    const { signal } = controller
+    // A cancelled or replaced run must not touch the screen.
+    const show = (next: Screen) => { if (!signal.aborted) setScreen(next) }
+
+    show({ name: 'analyzing', file, stage: 'uploading' })
     try {
-      const analyzeResult = await analyzePhoto(file)
-      setResult(analyzeResult)
+      const result = await analyzePhoto(file, {
+        site,
+        signal,
+        onStage: stage => show({ name: 'analyzing', file, stage }),
+      })
+      show({ name: 'result', file, result })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
-    } finally {
-      setLoading(false)
+      show({ name: 'error', file, kind: err instanceof PhotoListError ? err.kind : 'server' })
     }
   }
 
+  const reset = () => {
+    running.current?.abort()
+    setScreen({ name: 'idle' })
+  }
+
+  const changeSite = (next: SiteCode) => {
+    setSite(next)
+    saveSite(next)
+  }
+
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f5f5f5', fontFamily: "'Inter', 'Helvetica Neue', Arial, sans-serif" }}>
-      {/* Header */}
-      <header style={{
-        backgroundColor: '#FFE600',
-        padding: '0 24px',
-        height: 56,
-        display: 'flex',
-        alignItems: 'center',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 26 }}>📷</span>
-          <span style={{ fontWeight: 700, fontSize: 18, color: '#333', letterSpacing: '-0.3px' }}>
-            PhotoList <span style={{ color: '#3483fa' }}>LATAM</span>
-          </span>
-        </div>
-        <div style={{ marginLeft: 'auto', fontSize: 13, color: '#555' }}>
-          Foto → precio en MercadoLibre
-        </div>
+    <>
+      <header className="topbar">
+        <span className="brand"><CameraIcon size={24} /> PhotoList <span className="brand-accent">LATAM</span></span>
       </header>
 
-      {/* Main content */}
-      <main style={{ maxWidth: 600, margin: '0 auto', padding: '32px 16px' }}>
-        {result ? (
-          <button
-            onClick={() => { setResult(null); setError(null) }}
-            style={{
-              width: '100%',
-              padding: '12px',
-              marginBottom: 16,
-              backgroundColor: '#fff',
-              border: '1.5px solid #3483fa',
-              borderRadius: 10,
-              color: '#3483fa',
-              fontWeight: 600,
-              fontSize: 14,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-            }}
-          >
-            ← Analizar otra foto
-          </button>
+      <main>
+        <p className="visually-hidden" role="status">{announcement(screen)}</p>
+
+        {screen.name === 'idle' ? (
+          <PhotoUploader site={site} onSiteChange={changeSite} onPhotoSelected={analyze} />
         ) : (
-          <PhotoUploader onPhotoSelected={handlePhotoSelected} disabled={loading} />
+          <section className="card">
+            <PhotoPreview file={screen.file} busy={screen.name === 'analyzing'} />
+            {screen.name === 'analyzing' && <AnalysisProgress stage={screen.stage} onCancel={reset} />}
+            {screen.name === 'error' && (
+              <ErrorPanel kind={screen.kind} headingRef={headingRef} onRetry={() => analyze(screen.file)} onReset={reset} />
+            )}
+            {screen.name === 'result' && <ResultCard result={screen.result} headingRef={headingRef} onReset={reset} />}
+          </section>
         )}
-
-        {loading && (
-          <div style={{ marginTop: 24, textAlign: 'center', color: '#666', fontSize: 15 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>🔍</div>
-            Analizando foto...
-          </div>
-        )}
-
-        {error && (
-          <div style={{
-            marginTop: 16,
-            padding: '12px 16px',
-            backgroundColor: '#fff2f2',
-            border: '1px solid #ffcdd2',
-            borderRadius: 8,
-            color: '#c62828',
-            fontSize: 14,
-          }}>
-            {error}
-          </div>
-        )}
-
-        {result && <ResultCard result={result} />}
       </main>
-    </div>
+    </>
   )
 }
 

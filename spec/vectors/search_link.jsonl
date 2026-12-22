@@ -1,0 +1,16 @@
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLU"},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLA"},"out":{"ok":{"site":"MLA","url":"https://listado.mercadolibre.com.ar/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLB"},"out":{"ok":{"site":"MLB","url":"https://lista.mercadolivre.com.br/iphone-13-128gb"}},"tags":["site-host","brazil-spelling"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLM"},"out":{"ok":{"site":"MLM","url":"https://listado.mercadolibre.com.mx/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLC"},"out":{"ok":{"site":"MLC","url":"https://listado.mercadolibre.cl/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MCO"},"out":{"ok":{"site":"MCO","url":"https://listado.mercadolibre.com.co/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MLV"},"out":{"ok":{"site":"MLV","url":"https://listado.mercadolibre.com.ve/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"iPhone 13 128GB","site":"MPE"},"out":{"ok":{"site":"MPE","url":"https://listado.mercadolibre.com.pe/iphone-13-128gb"}},"tags":["site-host"]}
+{"op":"search_link","in":{"query":"mate","site":null},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/mate"}},"tags":["site-default"]}
+{"op":"search_link","in":{"query":"mate","site":"  "},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/mate"}},"tags":["site-default"]}
+{"op":"search_link","in":{"query":"mate","site":" mla "},"out":{"ok":{"site":"MLA","url":"https://listado.mercadolibre.com.ar/mate"}},"tags":["site-normalization"]}
+{"op":"search_link","in":{"query":"mate","site":"XYZ"},"out":{"err":"UnsupportedSite"},"tags":["error-outcome"]}
+{"op":"search_link","in":{"query":"  Smart TV 55\" -- 4K / HDR!  ","site":"MLU"},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/smart-tv-55-4k-hdr"}},"tags":["slug-separators"]}
+{"op":"search_link","in":{"query":"Cámara Año","site":"MLU"},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/cámara-año"}},"tags":["slug-accents"]}
+{"op":"search_link","in":{"query":"Ca\u0301mara An\u0303o","site":"MLU"},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/cámara-año"}},"tags":["slug-accents","unicode-nfd"]}
+{"op":"search_link","in":{"query":"\u0130STANBUL","site":"MLU"},"out":{"ok":{"site":"MLU","url":"https://listado.mercadolibre.com.uy/istanbul"}},"tags":["locale-independent"]}

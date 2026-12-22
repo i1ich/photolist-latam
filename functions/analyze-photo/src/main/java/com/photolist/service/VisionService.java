@@ -73,7 +73,7 @@ public class VisionService {
      * Fetch image from S3, identify via OpenAI vision, and return structured result.
      *
      * @param imageKey S3 object key for the uploaded photo
-     * @return identification result, or {@code null} if confidence &lt; 0.5
+     * @return identification result, or {@code null} if confidence &lt; 0.5 or nothing searchable was named
      */
     public IdentifyResult identify(String imageKey) {
         byte[] imageBytes = fetchImageFromS3(imageKey);
@@ -264,12 +264,12 @@ public class VisionService {
         return MAPPER.writeValueAsString(body);
     }
 
-    private IdentifyResult parseIdentifyResult(String assistantContent) {
+    static IdentifyResult parseIdentifyResult(String assistantContent) {
         String json = extractJsonPayload(assistantContent);
         try {
             JsonNode node = MAPPER.readTree(json);
             double confidence = node.path("confidence").asDouble(0.0);
-            if (confidence < MIN_CONFIDENCE) {
+            if (!(confidence >= MIN_CONFIDENCE)) { // negated so that NaN is rejected too
                 log.info("Vision confidence {} below threshold {}", confidence, MIN_CONFIDENCE);
                 return null;
             }
@@ -278,19 +278,26 @@ public class VisionService {
             String brand = textOrNull(node, "brand");
             String category = textOrNull(node, "category");
             String searchQuery = textOrNull(node, "searchQuery");
-            if (searchQuery == null || searchQuery.isBlank()) {
+            if (MercadoLibreService.slug(searchQuery).isEmpty()) {
                 searchQuery = name;
+            }
+            if (MercadoLibreService.slug(searchQuery).isEmpty()) {
+                log.info("Vision returned no usable name or searchQuery");
+                return null;
+            }
+            if (name == null) {
+                name = searchQuery;
             }
 
             AnalyzeResponse.ItemInfo item = new AnalyzeResponse.ItemInfo();
             item.setName(name);
             item.setBrand(brand);
             item.setCategory(category);
-            item.setConfidence(confidence);
+            item.setConfidence(Math.min(confidence, 1.0));
 
             return new IdentifyResult(item, searchQuery);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to parse vision model JSON: " + assistantContent, e);
+            throw new ServiceException("Vision model returned invalid JSON", e);
         }
     }
 

@@ -6,38 +6,14 @@ Region: `sa-east-1` (São Paulo) — minimum latency for LATAM.
 
 ## Flow
 
-```
-[Mobile PWA]
-     │
-     │ POST /upload-url
-     ▼
-[API Gateway]──►[Lambda: generate-upload-url]──►[S3 pre-signed URL]
-     │
-     │ PUT (direct to S3)
-     ▼
-[S3: photo-uploads] ──► (24h lifecycle)
-     │
-     │ POST /analyze {imageKey}
-     ▼
-[API Gateway]──►[Lambda: analyze-photo]
-                     │
-                     ├──►[S3 GetObject] ──► image bytes
-                     │
-                     ├──►[OpenAI gpt-6-luna Vision API]
-                     │       └── returns: item name, category
-                     │
-                     ├──►[MercadoLibre Search API]
-                     │       └── GET /sites/MLA/search?q={itemName}
-                     │           returns: top listings with prices
-                     │
-                     ├──►[DynamoDB: results-cache]
-                     │       └── cache by SHA-256(imageKey) (TTL: 7 days)
-                     │
-                     └──► AnalyzeResponse
+![Sequence of one photo analysis](analyze-sequence.svg)
 
-[Browser PWA] is served from:
-[S3: frontend bucket (private)] ──► [CloudFront (HTTPS, CDN)] ──► user
-```
+- The photo goes from the browser straight to S3. The API never handles the binary.
+- The cache stores what the vision model found, plus its search query. The MercadoLibre link is built
+  on every request, for the requested country.
+- The backend makes no calls to MercadoLibre. It only builds a link that the user opens
+  (see [Why a deep-link](../README.md#why-a-deep-link-instead-of-prices-in-the-response)).
+- The PWA itself is static: a private S3 bucket served through CloudFront.
 
 The OpenAI API key lives in SSM Parameter Store (`/photolist/openai-api-key`,
 SecureString) and is created out-of-band so CloudFormation never stores the secret.
@@ -49,7 +25,7 @@ SecureString) and is created out-of-band so CloudFormation never stores the secr
 | S3 Bucket | `photolist-photo-uploads` | Temporary photo storage (24h TTL) |
 | DynamoDB | `photolist-results-cache` | Cache analysis results |
 | Lambda | `photolist-generate-upload-url` | Generate S3 pre-signed PUT URL |
-| Lambda | `photolist-analyze-photo` | Orchestrate Vision LLM + ML search |
+| Lambda | `photolist-analyze-photo` | Identify the item, build the MercadoLibre link, cache the result |
 | API Gateway | `photolist-api` | REST API entry point (CORS enabled) |
 | S3 Bucket | frontend (private) | Built PWA assets |
 | CloudFront | frontend distribution | HTTPS CDN for the PWA |

@@ -17,8 +17,8 @@ jobs:
           distribution: 'corretto'
       - name: Build and test analyze-photo
         run: ./mvnw -f functions/analyze-photo/pom.xml verify -q
-      - name: Build generate-upload-url
-        run: ./mvnw -f functions/generate-upload-url/pom.xml package -q
+      - name: Build and test generate-upload-url
+        run: ./mvnw -f functions/generate-upload-url/pom.xml verify -q
 
   build-frontend:
     runs-on: ubuntu-latest
@@ -27,4 +27,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: cd frontend && npm install && npm run build
+      - run: cd frontend && npm ci && npm run lint && npm test && npm run build

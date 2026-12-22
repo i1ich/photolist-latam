@@ -1,86 +1,65 @@
 import { useRef, useState } from 'react'
+import { SITES } from '../sites'
+import type { SiteCode } from '../sites'
+import { CameraIcon, ImageIcon } from './icons'
 
 interface Props {
+  site: SiteCode
+  onSiteChange: (site: SiteCode) => void
   onPhotoSelected: (file: File) => void
-  disabled?: boolean
 }
 
-export default function PhotoUploader({ onPhotoSelected, disabled }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null)
+export default function PhotoUploader({ site, onSiteChange, onPhotoSelected }: Props) {
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    // Without the reset, picking the same file again fires no change event.
+    e.target.value = ''
     if (file) onPhotoSelected(file)
   }
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setDragOver(false)
+    // Files that are not images go through too: the user gets an explanation instead of silence.
     const file = e.dataTransfer.files?.[0]
-    if (file && file.type.startsWith('image/')) onPhotoSelected(file)
+    if (file) onPhotoSelected(file)
   }
 
   return (
-    <div
-      onClick={() => !disabled && inputRef.current?.click()}
-      onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-      onDragLeave={() => setDragOver(false)}
+    <section
+      className={`card uploader${dragOver ? ' is-drag-over' : ''}`}
+      onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false) }}
       onDrop={handleDrop}
-      style={{
-        backgroundColor: '#fff',
-        border: `2px dashed ${dragOver ? '#3483fa' : '#d4d4d4'}`,
-        borderRadius: 12,
-        padding: '48px 24px',
-        textAlign: 'center',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'border-color 0.2s, background 0.2s',
-        background: dragOver ? '#f0f6ff' : '#fff',
-        opacity: disabled ? 0.6 : 1,
-      }}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        style={{ display: 'none' }}
-        onChange={handleChange}
-        disabled={disabled}
-      />
+      <span className="uploader-icon"><CameraIcon size={32} /></span>
+      <h1>¿Cuánto vale lo que querés vender?</h1>
+      <p className="muted">Sacale una foto: reconocemos el artículo y te llevamos a sus precios en MercadoLibre.</p>
 
-      <svg width="52" height="44" viewBox="0 0 52 44" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ marginBottom: 12 }}>
-        <rect x="1" y="9" width="50" height="34" rx="5" fill="#e8eef8" stroke="#3483fa" strokeWidth="2"/>
-        <circle cx="26" cy="26" r="9" fill="#fff" stroke="#3483fa" strokeWidth="2"/>
-        <circle cx="26" cy="26" r="5" fill="#3483fa"/>
-        <rect x="18" y="1" width="16" height="10" rx="3" fill="#e8eef8" stroke="#3483fa" strokeWidth="2"/>
-        <circle cx="42" cy="16" r="2.5" fill="#3483fa"/>
-      </svg>
+      <label className="site-field">
+        <span>País</span>
+        <select value={site} onChange={e => onSiteChange(e.target.value as SiteCode)}>
+          {SITES.map(s => <option key={s.code} value={s.code}>{s.country}</option>)}
+        </select>
+      </label>
 
-      <div style={{ fontWeight: 600, fontSize: 17, color: '#333', marginBottom: 6 }}>
-        Sacá una foto o subí una imagen
+      <div className="actions">
+        {/* `capture` opens the camera and hides the gallery, so each source needs its own input. */}
+        <button type="button" className="btn btn-primary touch-only" onClick={() => cameraRef.current?.click()}>
+          <CameraIcon /> Sacar foto
+        </button>
+        <button type="button" className="btn btn-gallery" onClick={() => galleryRef.current?.click()}>
+          <ImageIcon /> Elegir imagen
+        </button>
       </div>
-      <div style={{ fontSize: 13, color: '#999', marginBottom: 24 }}>
-        JPG, PNG, HEIC — el AI identifica el artículo y busca el precio
-      </div>
+      <p className="muted small mouse-only">También podés arrastrar la imagen hasta acá.</p>
 
-      <button
-        disabled={disabled}
-        style={{
-          backgroundColor: '#3483fa',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 8,
-          padding: '12px 32px',
-          fontSize: 15,
-          fontWeight: 600,
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          fontFamily: 'inherit',
-        }}
-        onClick={(e) => { e.stopPropagation(); inputRef.current?.click() }}
-      >
-        Seleccionar foto
-      </button>
-    </div>
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={handleChange} data-testid="camera-input" />
+      <input ref={galleryRef} type="file" accept="image/*" hidden onChange={handleChange} data-testid="gallery-input" />
+    </section>
   )
 }

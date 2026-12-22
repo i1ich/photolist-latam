@@ -2,8 +2,9 @@
 
 Base URL: `https://{api-id}.execute-api.sa-east-1.amazonaws.com/prod`
 
-All responses include `Access-Control-Allow-Origin: *`, and the API Gateway answers
-CORS preflight (`OPTIONS`) for both routes.
+Every response from the Lambdas includes `Access-Control-Allow-Origin: *`, and API Gateway answers
+CORS preflight (`OPTIONS`) for both routes. Errors that API Gateway produces itself, such as its 29 s
+timeout (`504`), carry no CORS header, so a browser reports them as a network failure.
 
 ---
 
@@ -21,7 +22,7 @@ Generate a pre-signed S3 URL to upload a photo directly from the client.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `contentType` | string | ✗ | One of `image/jpeg`, `image/png`, `image/webp`. Default: `image/jpeg` |
+| `contentType` | string | ✗ | One of `image/jpeg`, `image/png`, `image/webp`. Default: `image/jpeg`. The app always sends JPEG: it converts other formats, including HEIC where the browser can open it |
 
 ### Response `200 OK`
 
@@ -52,21 +53,21 @@ curl -X PUT "{uploadUrl}" \
 
 ## POST /analyze
 
-Analyze the uploaded photo: identify the item and return MercadoLibre listings with prices.
+Identify the item in the uploaded photo and return a link to its MercadoLibre search results.
 
 ### Request
 
 ```json
 {
   "imageKey": "uploads/{uuid}.jpg",
-  "site": "MLA"
+  "site": "MLU"
 }
 ```
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `imageKey` | string | ✓ | S3 key from `/upload-url` response |
-| `site` | string | ✗ | MercadoLibre site: `MLA` (AR), `MLB` (BR), `MLM` (MX), `MLU` (UY). Default: `MLA` |
+| `site` | string | ✗ | MercadoLibre site: `MLA` (AR), `MLB` (BR), `MLC` (CL), `MCO` (CO), `MLM` (MX), `MPE` (PE), `MLU` (UY), `MLV` (VE). Case-insensitive. Default: the Lambda's `ML_SITE` setting, `MLU` |
 
 ### Response `200 OK`
 
@@ -79,38 +80,38 @@ Analyze the uploaded photo: identify the item and return MercadoLibre listings w
     "confidence": 0.92
   },
   "market": {
-    "site": "MLA",
-    "currency": "ARS",
-    "priceMin": 450000,
-    "priceMax": 680000,
-    "priceMedian": 550000,
-    "topListings": [
-      {
-        "title": "Apple iPhone 13 (128 Gb) - Negro",
-        "price": 549999,
-        "currency": "ARS",
-        "condition": "used",
-        "url": "https://www.mercadolibre.com.ar/...",
-        "thumbnail": "https://http2.mlstatic.com/..."
-      }
-    ]
+    "site": "MLU",
+    "searchUrl": "https://listado.mercadolibre.com.uy/iphone-13-128gb",
+    "currency": "",
+    "priceMin": 0,
+    "priceMax": 0,
+    "priceMedian": 0,
+    "topListings": []
   },
   "analyzedAt": "2026-06-03T17:40:00Z",
   "cachedAt": null
 }
 ```
 
-`cachedAt` is non-null when the result was served from the DynamoDB cache (keyed by the
-SHA-256 of `imageKey`, TTL 7 days).
+`brand` and `category` can be `null`. `confidence` is between 0.5 and 1.
+
+The price fields are always empty for now: MercadoLibre only lets certified apps search its catalog
+(see the README). They stay in the contract for the certified version.
+
+`cachedAt` is non-null when the item came from the DynamoDB cache (keyed by the SHA-256 of
+`imageKey`, TTL 7 days). The cache does not depend on `site`: repeat the call with the same
+`imageKey` and another `site` to get that country's link without a new vision call.
+
+The exact link and identification rules are in [spec/](../spec/README.md).
 
 ### Error Responses
 
 | Status | Description |
 |--------|-------------|
-| `400` | Missing `imageKey`, invalid JSON body, or unsupported `contentType` |
+| `400` | Missing `imageKey`, invalid JSON body, unsupported `site`, or unsupported `contentType` |
 | `404` | No uploaded image exists for `imageKey` (`/analyze`) |
-| `422` | Item could not be identified from the image (vision confidence < 0.5) |
-| `502` | Upstream error (Vision LLM or MercadoLibre unreachable / rate-limited) |
+| `422` | Item could not be identified from the image (vision confidence < 0.5, or the model named nothing searchable) |
+| `502` | The vision API failed, timed out, or returned text that is not JSON |
 | `500` | Internal error |
 
 ---
@@ -118,4 +119,3 @@ SHA-256 of `imageKey`, TTL 7 days).
 ## Rate Limits
 
 MVP: no application-level rate limiting. To be added post-MVP via API Gateway usage plans.
-MercadoLibre 429 responses surface to the client as `502`.

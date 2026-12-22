@@ -1,0 +1,136 @@
+/* Text colors meet WCAG AA (4.5:1) on the surfaces they are used on. */
+:root {
+  --yellow: #ffe600;
+  --blue: #2563c9;
+  --blue-dark: #1f4fa3;
+  --ink: #1f2430;
+  --muted: #5c6370;
+  --line: #dfe2e8;
+  --control-line: #8a919e;
+  --page: #f4f5f7;
+  --surface: #fff;
+  --ok: #1b6e43;
+  --ok-bg: #e6f5ec;
+  --warn: #7a4b00;
+  --warn-bg: #fff3d6;
+  --error: #b3261e;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1rem/1.5 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, select { font: inherit; color: inherit; }
+h1 { font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
+h1:focus { outline: none; } /* focused by script to move the reading position, not a control */
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.topbar { background: var(--yellow); padding: 12px 16px; }
+.brand { display: flex; align-items: center; gap: 8px; max-width: 528px; margin: 0 auto; font-size: 1.125rem; font-weight: 700; }
+.brand-accent { color: var(--blue-dark); }
+
+main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+
+/* Uploader */
+.uploader { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 20px; text-align: center; }
+.uploader.is-drag-over { border-color: var(--blue); outline: 2px solid var(--blue); background: #f0f5fe; }
+.uploader-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #e8effb; color: var(--blue); }
+.uploader p { max-width: 40ch; }
+.site-field { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-weight: 500; }
+.site-field select { min-height: 44px; padding: 0 12px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--surface); font-size: 1rem; }
+.uploader .actions { width: 100%; max-width: 320px; }
+
+/* Buttons */
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 48px; padding: 10px 20px;
+  border: 1px solid transparent; border-radius: 10px;
+  font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: background-color 0.15s, transform 0.1s;
+}
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--blue-dark); }
+.btn-secondary, .btn-gallery { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+.btn-secondary:hover, .btn-gallery:hover { background: var(--page); }
+.btn-market { justify-content: space-between; background: var(--yellow); color: var(--ink); }
+.btn-market:hover { background: #f5dc00; }
+.btn svg { flex-shrink: 0; }
+
+/* With a mouse there is no camera button, so the gallery button becomes the primary one. */
+.mouse-only { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .touch-only { display: none; }
+  .mouse-only { display: block; }
+  .btn-gallery { background: var(--blue); border-color: transparent; color: #fff; }
+  .btn-gallery:hover { background: var(--blue-dark); }
+}
+
+/* Photo: stays in place while the panel below it changes */
+.preview { position: relative; display: grid; place-items: center; height: min(300px, 40vh); overflow: hidden; background: #e9ebf0; color: var(--muted); }
+/* Absolute: as a grid item, a tall photo would stretch the row and be cropped. */
+.preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.preview.is-empty { height: 96px; }
+.preview.is-busy::after {
+  content: ''; position: absolute; inset: 0 0 auto; height: 30%;
+  background: linear-gradient(to bottom, transparent, rgb(37 99 201 / 0.35));
+  border-bottom: 2px solid var(--blue);
+  animation: scan 1.8s ease-in-out infinite alternate;
+}
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(233%); } }
+
+.panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; animation: appear 0.2s ease-out; }
+/* Moves but never hides: the text stays readable if the animation is delayed or interrupted. */
+@keyframes appear { from { transform: translateY(8px); } }
+
+/* Progress */
+.steps { display: grid; gap: 12px; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.steps .is-current { color: var(--ink); font-weight: 600; }
+.steps .is-done { color: var(--ok); }
+.step-mark { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border: 2px solid var(--line); border-radius: 50%; }
+.is-current .step-mark { border-color: var(--blue); border-right-color: transparent; animation: spin 0.8s linear infinite; }
+.is-done .step-mark { border-color: var(--ok); background: var(--ok); color: #fff; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Result and error */
+.error-title { display: flex; align-items: center; gap: 8px; color: var(--error); }
+.error-title svg { flex-shrink: 0; }
+.badge { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 99px; font-size: 0.8125rem; font-weight: 600; }
+.badge + p { margin-top: 8px; }
+.badge-ok { background: var(--ok-bg); color: var(--ok); }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.prices { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.prices dt { font-size: 0.875rem; color: var(--muted); }
+.prices dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.price-main { flex-basis: 100%; }
+.price-main dd { font-size: 2rem; line-height: 1.2; font-weight: 700; }
+.listings { list-style: none; }
+.listings li + li { border-top: 1px solid var(--line); }
+.listings a { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.listings a:hover .listing-title { text-decoration: underline; }
+.listings img { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: var(--page); }
+.listing-text { min-width: 0; }
+.listing-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .preview.is-busy::after { display: none; }
+  .btn:active { transform: none; }
+}

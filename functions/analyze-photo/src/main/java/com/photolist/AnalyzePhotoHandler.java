@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.function.Function;
 
 public class AnalyzePhotoHandler implements
         RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
@@ -33,10 +34,25 @@ public class AnalyzePhotoHandler implements
     private static final int CACHE_TTL_DAYS = 7;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private final String tableName = System.getenv("TABLE_NAME");
-    private final VisionService visionService = new VisionService();
-    private final MercadoLibreService mlService = new MercadoLibreService();
-    private final DynamoDbClient dynamoDb = DynamoDbClient.create();
+    private final String tableName;
+    private final Function<String, VisionService.IdentifyResult> identifier;
+    private final MercadoLibreService mlService;
+    private final DynamoDbClient dynamoDb;
+
+    /** Used by the Lambda runtime. */
+    public AnalyzePhotoHandler() {
+        this(System.getenv("TABLE_NAME"), new VisionService()::identify,
+                new MercadoLibreService(), DynamoDbClient.create());
+    }
+
+    /** Used by tests to replace the external services. */
+    AnalyzePhotoHandler(String tableName, Function<String, VisionService.IdentifyResult> identifier,
+                        MercadoLibreService mlService, DynamoDbClient dynamoDb) {
+        this.tableName = tableName;
+        this.identifier = identifier;
+        this.mlService = mlService;
+        this.dynamoDb = dynamoDb;
+    }
 
     @Override
     public APIGatewayProxyResponseEvent handleRequest(APIGatewayProxyRequestEvent event, Context context) {
@@ -49,23 +65,24 @@ public class AnalyzePhotoHandler implements
             }
 
             String imageKey = request.getImageKey().trim();
+            // Validated before the vision call, so a bad site never costs LLM tokens.
+            String site = mlService.resolveSite(request.getSite());
             String imageHash = sha256Hex(imageKey);
 
-            AnalyzeResponse cached = loadFromCache(imageHash);
+            AnalyzeResponse cached = loadFromCache(imageHash, site);
             if (cached != null) {
-                log.info("requestId={} status=200 cache=hit imageKey={}", requestId, imageKey);
+                log.info("requestId={} status=200 cache=hit imageKey={} site={}", requestId, imageKey, site);
                 cached.setCachedAt(cached.getAnalyzedAt());
                 return jsonResponse(200, cached);
             }
 
-            VisionService.IdentifyResult identified = visionService.identify(imageKey);
+            VisionService.IdentifyResult identified = identifier.apply(imageKey);
             if (identified == null) {
                 log.info("requestId={} status=422 imageKey={} reason=\"below confidence threshold\"",
                         requestId, imageKey);
                 return jsonResponse(422, Map.of("error", "Item could not be identified"));
             }
 
-            String site = request.getSite();
             AnalyzeResponse.MarketInfo market = mlService.buildSearchLink(identified.getSearchQuery(), site);
 
             String analyzedAt = Instant.now().toString();
@@ -75,7 +92,7 @@ public class AnalyzePhotoHandler implements
             response.setAnalyzedAt(analyzedAt);
             response.setCachedAt(null);
 
-            saveToCache(imageHash, response);
+            saveToCache(imageHash, response, identified.getSearchQuery());
 
             log.info("requestId={} status=200 cache=miss imageKey={} site={}",
                     requestId, imageKey, market.getSite());
@@ -108,7 +125,11 @@ public class AnalyzePhotoHandler implements
         }
     }
 
-    private AnalyzeResponse loadFromCache(String imageHash) {
+    /**
+     * The cache holds what the vision model found, which does not depend on the site. The market link
+     * does, so it is rebuilt for the requested site on every hit.
+     */
+    private AnalyzeResponse loadFromCache(String imageHash, String site) {
         if (tableName == null || tableName.isBlank()) {
             throw new IllegalStateException("TABLE_NAME environment variable is not set");
         }
@@ -134,14 +155,24 @@ public class AnalyzePhotoHandler implements
             return null;
         }
 
+        AnalyzeResponse cached;
         try {
-            return MAPPER.readValue(resultAttr.s(), AnalyzeResponse.class);
+            cached = MAPPER.readValue(resultAttr.s(), AnalyzeResponse.class);
         } catch (Exception e) {
             throw new RuntimeException("Failed to deserialize cached result", e);
         }
+
+        // Entries written before searchQuery was stored fall back to the item name.
+        AttributeValue queryAttr = item.get("searchQuery");
+        String searchQuery = queryAttr != null ? queryAttr.s() : cached.getItem().getName();
+        if (searchQuery == null) {
+            return null;
+        }
+        cached.setMarket(mlService.buildSearchLink(searchQuery, site));
+        return cached;
     }
 
-    private void saveToCache(String imageHash, AnalyzeResponse response) {
+    private void saveToCache(String imageHash, AnalyzeResponse response, String searchQuery) {
         if (tableName == null || tableName.isBlank()) {
             throw new IllegalStateException("TABLE_NAME environment variable is not set");
         }
@@ -160,7 +191,8 @@ public class AnalyzePhotoHandler implements
                 .item(Map.of(
                         "imageHash", AttributeValue.builder().s(imageHash).build(),
                         "ttl", AttributeValue.builder().n(String.valueOf(ttlEpoch)).build(),
-                        "resultJson", AttributeValue.builder().s(resultJson).build()))
+                        "resultJson", AttributeValue.builder().s(resultJson).build(),
+                        "searchQuery", AttributeValue.builder().s(searchQuery).build()))
                 .build());
     }
 
